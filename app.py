@@ -5,7 +5,7 @@ from linebot.exceptions import InvalidSignatureError
 from linebot.models import MessageEvent, TextMessage, TextSendMessage
 from dotenv import load_dotenv
 
-# 載入功能模組 (這些檔案您稍後會建立在 modules/ 資料夾中)
+# 載入功能模組
 from modules.user_state import UserState
 from modules.wishlist import add_to_wishlist, view_wishlist
 from modules.product_query import handle_product_query
@@ -25,7 +25,9 @@ user_states = {}
 @app.route("/callback", methods=['POST'])
 def callback():
     # 驗證 LINE 的簽章
-    signature = request.headers['X-Line-Signature']
+    signature = request.headers.get('X-Line-Signature')
+    if not signature:
+        abort(400)
     body = request.get_data(as_text=True)
     try:
         handler.handle(body, signature)
@@ -54,13 +56,12 @@ def handle_message(event):
         response_text = add_to_wishlist(user_id, product_name)
         line_bot_api.reply_message(event.reply_token, TextSendMessage(text=response_text))
 
-    # 2. 處理 3C 產品查詢 (呼叫 OpenAI GPT-4.1)
+    # 2. 其他訊息：交給 OpenAI 回答 3C 產品問題
     else:
-        # 顯示「處理中」狀態，增加使用者體驗
         reply_content = handle_product_query(user_input)
         line_bot_api.reply_message(event.reply_token, TextSendMessage(text=reply_content))
 
 if __name__ == "__main__":
-    # Render 部署時會自動使用 port 5000 或環境變數指定的 port
+    # 本地執行預設 port 5000；Render 部署時使用環境變數 PORT
     port = int(os.environ.get('PORT', 5000))
     app.run(host='0.0.0.0', port=port)
